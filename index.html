@@ -12,43 +12,44 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=3" rel="stylesheet">
+<link href="style.css?v=5" rel="stylesheet">
 </head>
 <body>
 <div id="map"></div>
 
-<header id="top">
-  <button id="searchBtn" class="pill">Search</button>
-  <button id="meBtn" class="me" aria-label="You"></button>
+<header id="hdr">
+  <div class="brand">ATLAS</div>
+  <button id="searchBtn" class="hsearch">SEARCH</button>
+  <div class="hright"><button id="meBtn" class="avatar" aria-label="Your profile"></button></div>
 </header>
-<div id="filters" class="chips"></div>
-
-<div id="fabs">
-  <button id="importBtn" class="fab" aria-label="Import">
-    <svg viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/></svg>
-  </button>
-  <button id="inboxBtn" class="fab" aria-label="Inbox">
-    <svg viewBox="0 0 24 24"><path d="M4 13l2.5-7h11L20 13v5H4zM4 13h5l1 2h4l1-2h5"/></svg><i id="inboxCount"></i>
-  </button>
-  <button id="sendBtn" class="fab" aria-label="Send what's on screen">
-    <svg viewBox="0 0 24 24"><path d="M20 4 9.5 14.5M20 4l-6 16-3-7-7-3z"/></svg>
-  </button>
+<div id="mapTools">
+  <button id="filterBtn" class="tool" aria-label="Filters"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><i id="filterCount"></i></button>
+  <div id="activeChips" class="chips"></div>
 </div>
-<button id="locateBtn" class="fab small" aria-label="My location">
-  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-</button>
+<button id="locateBtn" class="corner left" aria-label="My location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" stroke-dasharray="2 2.2"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button>
+<button id="sendBtn" class="corner right" aria-label="Send what's on screen"><svg viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg></button>
 
-<div id="banner" hidden></div>
+<section id="moments" hidden></section>
+<div id="peek" hidden></div>
+<div id="plusMenu" hidden>
+  <button data-act="place" class="on">Place</button>
+  <button data-act="import">Import</button>
+</div>
+
+<nav id="bar">
+  <button id="tabMoments" class="tab">Moments</button>
+  <button id="plusBtn" class="plus" aria-label="Create"><span>+</span></button>
+  <button id="tabMap" class="tab right on"><span>Map</span><small id="scope">My Atlas</small></button>
+</nav>
+
 <section id="sheet" class="sheet" hidden><div class="grab"></div><div id="sheetBody"></div></section>
 <div id="toast" hidden></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=3"></script>
-<script src="parse.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="config.js?v=5"></script>
+<script src="parse.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
