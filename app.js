@@ -15,6 +15,7 @@ const ICONS = {
   other: '<circle cx="12" cy="12" r="3"/>'
 };
 const CAT_NAMES = { eat: 'Eat', coffee: 'Coffee', drink: 'Drinks', music: 'Music', beach: 'Beach', outdoors: 'Outdoors', culture: 'Culture', shop: 'Shop', stay: 'Stay', other: 'Spot' };
+const wide = () => window.innerWidth >= 900;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -109,8 +110,10 @@ function render() {
   const n = inbox().filter(s => unsavedIn(s) > 0).length; const ic = $('#inboxCount'); ic.textContent = n; ic.classList.toggle('n', n > 0);
   if (S.openId && !$('#sheet').hidden && $('#sheet').dataset.kind === 'place' && !document.activeElement.closest?.('#sheet')) openPlace(S.openId, true);
 }
+function panelTop() { const f = $('#filters'); const h = f.children.length ? f.getBoundingClientRect().bottom : 56; document.documentElement.style.setProperty('--panel-top', Math.round(h + 12) + 'px'); }
+window.addEventListener('resize', () => panelTop());
 function renderFilters() {
-  if (S.preview || S.sending) { $('#filters').innerHTML = ''; return; }
+  if (S.preview || S.sending) { $('#filters').innerHTML = ''; panelTop(); return; }
   const f = S.filt, tags = {};
   S.takes.filter(t => t.person_id === S.me).forEach(t => (t.tags || []).forEach(g => tags[g] = (tags[g] || 0) + 1));
   const top = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
@@ -125,6 +128,7 @@ function renderFilters() {
     f[a] = f[a] === v ? null : v;
     render();
   });
+  panelTop();
 }
 function pinEl(p, ts, preview) {
   const d = document.createElement('div');
@@ -310,7 +314,7 @@ function openFriend(pid) {
 function openList(o) {
   const first = !S.preview; S.preview = { ids: o.rows.map(r => r.place.id) }; S.openId = null;
   renderFilters(); renderPins();
-  if (first && o.rows.length) { const bb = new maplibregl.LngLatBounds(); o.rows.forEach(r => bb.extend([r.place.lng, r.place.lat])); map.fitBounds(bb, { padding: { top: 90, bottom: window.innerHeight * .52, left: 40, right: 40 }, maxZoom: 15, duration: 600 }); }
+  if (first && o.rows.length) { const bb = new maplibregl.LngLatBounds(); o.rows.forEach(r => bb.extend([r.place.lng, r.place.lat])); map.fitBounds(bb, { padding: wide() ? { top: 60, bottom: 60, left: 450, right: 80 } : { top: 90, bottom: window.innerHeight * .52, left: 40, right: 40 }, maxZoom: 15, duration: 600 }); }
   const sections = [...new Set(o.rows.map(r => r.section || ''))];
   const left = o.rows.filter(r => !myTake(r.place.id)).length;
   const b = sheet(`<div class="row between"><div class="row" style="gap:8px">${o.color ? `<span class="dot" style="background:${o.color}"></span>` : ''}<h2>${esc(o.title)}</h2><span class="muted sm">${o.rows.length}</span></div>
@@ -326,7 +330,7 @@ function openList(o) {
   b.querySelectorAll('[data-f]').forEach(x => x.onclick = () => focusItem(x.dataset.f));
   b.querySelectorAll('[data-u]').forEach(x => x.onclick = () => { o.done(); $('#searchBtn').onclick(); setTimeout(() => { $('#q').value = o.unplaced[+x.dataset.u].name; runSearch($('#q').value); }, 80); });
 }
-function focusItem(pid) { const p = S.places.find(x => x.id === pid); if (!p) return; map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14.5), offset: [0, -window.innerHeight * .22] }); document.querySelectorAll('[data-f]').forEach(e => e.style.background = e.dataset.f === pid ? 'var(--raised)' : ''); }
+function focusItem(pid) { const p = S.places.find(x => x.id === pid); if (!p) return; map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14.5), offset: wide() ? [210, 0] : [0, -window.innerHeight * .22] }); document.querySelectorAll('[data-f]').forEach(e => e.style.background = e.dataset.f === pid ? 'var(--raised)' : ''); }
 function endShare(id) {
   const s = S.shares.find(x => x.id === id);
   if (s && unsavedIn(s) === 0 && s.to_person_id === S.me) { s.dismissed = true; db.from('shares').update({ dismissed: true }).eq('id', id).then(() => {}); }

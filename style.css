@@ -70,3 +70,19 @@ input.f:focus,textarea.f:focus{border-color:var(--ink)}
 .who{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:.5px solid var(--rule);width:100%;text-align:left;font-size:15px}
 .prog{height:2px;background:var(--rule);border-radius:1px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);width:0;transition:width .3s}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Desktop layout: same app, side panel instead of bottom sheet */
+@media (min-width: 900px) {
+  #top { left: 16px; right: auto; width: 400px; top: 16px }
+  .chips { left: 16px; right: auto; width: 400px; top: 64px; flex-wrap: wrap; overflow: visible; padding: 0 }
+  .sheet, .sheet.tall { left: 16px; right: auto; width: 400px; top: var(--panel-top, 108px); bottom: auto; height: auto; max-height: calc(100vh - var(--panel-top, 108px) - 16px); border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,.12); padding-bottom: 0 }
+  .grab { display: none }
+  #sheetBody { padding: 16px 20px 20px }
+  #fabs { right: 16px; bottom: 24px }
+  .fab.small { left: auto; right: 16px; bottom: 192px }
+  .screen { align-items: center } .screen > * { width: 100%; max-width: 380px }
+  #toast { bottom: 24px }
+  .pin { width: 26px; height: 26px }
+  .pin:hover { transform: scale(1.15) }
+  .btn:hover, .chip:hover, .fab:hover { filter: brightness(.97) }
+}
