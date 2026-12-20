@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 :root{--surface:#fff;--raised:#f6f6f4;--ink:#002a5f;--on-ink:#fff;--muted:#6b6b68;--rule:#e7e7e4;--star:#f0a500;--must:#8a5a00;
 --serif:"Newsreader",Georgia,serif;--sans:"DM Sans",-apple-system,Helvetica,Arial,sans-serif;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -40,6 +41,7 @@ h2{font-size:18px;line-height:1.2}
 .btn.pri{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 .btn.sm{height:30px;padding:0 11px;font-size:12px}
 .btn:disabled{opacity:.4}
+.btn.done{border-color:transparent;color:var(--muted);opacity:1}
 .x{width:30px;height:30px;border-radius:50%;background:var(--raised);font-size:13px;line-height:30px;text-align:center;flex:none}
 input.f,textarea.f{width:100%;border:.5px solid var(--rule);background:var(--raised);border-radius:8px;padding:9px 11px;font-size:16px;outline:none}
 textarea.f{min-height:90px;resize:vertical;line-height:1.4}

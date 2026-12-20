@@ -30,10 +30,25 @@ let db, map;
 
 // ---------- boot ----------
 if (!key) { screen(`<h1>Atlas</h1><p class="muted" style="margin:8px 0 0">Open the link from your group to join.</p>`); return; }
+window.ATLAS.groupKey = key;
 db = supabase.createClient(C.supabaseUrl, C.supabaseKey, { global: { headers: { 'x-atlas-key': key } }, auth: { persistSession: false } });
 
 map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/positron', center: [-44.6, -23.1], zoom: 7, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
 map.touchZoomRotate.disableRotation();
+// Real places from the map data: small gray dots you can tap to save.
+map.on('load', () => {
+  try {
+    map.addLayer({ id: 'atlas-poi', type: 'circle', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 14,
+      filter: ['has', 'name'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 2, 17, 3.5], 'circle-color': '#9b9b97', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
+    map.addLayer({ id: 'atlas-poi-label', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 16, filter: ['has', 'name'],
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-offset': [0, .9], 'text-anchor': 'top', 'text-max-width': 8 },
+      paint: { 'text-color': '#6b6b68', 'text-halo-color': '#fff', 'text-halo-width': 1 } });
+  } catch (e) {}
+  map.on('click', 'atlas-poi', e => { S.poiTap = Date.now(); const f = e.features[0]; if (!f || S.sending) return;
+    const pr = f.properties, [lng, lat] = f.geometry.coordinates; openPoi({ name: pr.name, lat, lng, category: AtlasImport.catOf([pr.class, pr.subclass, pr.name].join(' ')), source_id: 'omt' + (f.id ?? pr.name) }); });
+  map.on('mouseenter', 'atlas-poi', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'atlas-poi', () => map.getCanvas().style.cursor = '');
+});
 
 load(true).then(() => {
   if (!S.group) { screen(`<h1>Atlas</h1><p class="muted" style="margin:8px 0 0">This link doesn't open your group. Ask for a new one.</p>`); return; }
@@ -62,7 +77,7 @@ function whoScreen() {
     const used = new Set(S.people.map(p => p.color)); const color = COLORS.find(c => !used.has(c)) || COLORS[S.people.length % COLORS.length];
     const { data, error } = await db.from('people').insert({ group_id: S.group.id, name, color }).select().single();
     if (error) return toast('Couldn\'t join. Try again.');
-    S.people.push(data); S.me = data.id; ls.set('atlas.me', S.me); el.remove(); render(); toast('Add Atlas to your Home Screen: Share → Add to Home Screen');
+    S.people.push(data); S.me = data.id; ls.set('atlas.me', S.me); el.remove(); render(); toast('Tip: Share → Add to Home Screen');
   };
 }
 function screen(html) { const d = document.createElement('div'); d.className = 'screen'; d.innerHTML = html; document.body.appendChild(d); return d; }
@@ -101,7 +116,7 @@ function renderFilters() {
   const top = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
   const chip = (on, html, act, val) => `<button class="chip${on ? ' on' : ''}" data-a="${act}" data-v="${esc(val)}">${html}</button>`;
   $('#filters').innerHTML = S.people.filter(p => p.id !== S.me).map(p => chip(false, `<span class="dot" style="background:${p.color}"></span>${esc(p.name)}`, 'friend', p.id)).join('')
-    + '<span style="flex:none;width:.5px;background:var(--rule);margin:4px 2px"></span>'
+    + (S.people.length > 1 ? '<span style="flex:none;width:.5px;background:var(--rule);margin:4px 2px"></span>' : '')
     + [['must', 'Must hit'], ['good', 'Good'], ['none', 'Haven\'t been'], ['skip', 'Skip']].map(([v, l]) => chip(f.rating === v, l, 'rating', v)).join('')
     + top.map(t => chip(f.tag === t, esc(t), 'tag', t)).join('');
   $('#filters').querySelectorAll('.chip').forEach(b => b.onclick = () => {
@@ -114,7 +129,7 @@ function renderFilters() {
 function pinEl(p, ts, preview) {
   const d = document.createElement('div');
   const order = ts.slice().sort((a, b) => (b.person_id === S.me) - (a.person_id === S.me));
-  const cols = preview ? [] : [...new Set(order.map(t => t.person_id === S.me ? '#002A5F' : person(t.person_id)?.color).filter(Boolean))];
+  const cols = preview ? [] : [...new Set(order.map(t => person(t.person_id)?.color).filter(Boolean))];
   const r = preview ? null : (myTake(p.id)?.rating ?? null);
   d.className = 'pin' + (r == null && !preview ? ' unrated' : '') + (preview ? ' preview' : '') + (S.openId === p.id ? ' sel' : '');
   if (cols.length) { const g = 360 / cols.length; d.style.background = 'conic-gradient(' + cols.map((c, i) => `${c} ${i * g + (cols.length > 1 ? 4 : 0)}deg ${(i + 1) * g}deg`).join(',') + (cols.length > 1 ? ',#fff 0' : '') + ')'; if (cols.length > 1) d.style.background = 'conic-gradient(' + cols.map((c, i) => `#fff ${i * g}deg ${i * g + 6}deg, ${c} ${i * g + 6}deg ${(i + 1) * g}deg`).join(',') + ')'; }
@@ -142,7 +157,16 @@ function sheet(html, kind, tall) {
   $('#sheetBody').innerHTML = html; $('#sheetBody').scrollTop = 0; return $('#sheetBody');
 }
 function closeSheet() { $('#sheet').hidden = true; S.openId = null; renderPins(); }
-map.on('click', () => { if (!S.preview && !S.sending) closeSheet(); });
+map.on('click', () => { if (Date.now() - (S.poiTap || 0) < 300) return; if (!S.preview && !S.sending) closeSheet(); });
+async function openPoi(c) {
+  const ex = S.places.find(p => Math.abs(p.lat - c.lat) < .0004 && Math.abs(p.lng - c.lng) < .0004 && p.name.toLowerCase() === String(c.name).toLowerCase());
+  if (ex && takesOf(ex.id).length) return openPlace(ex.id);
+  const b = sheet(`<div class="row between" style="align-items:flex-start"><div><h1>${esc(c.name)}</h1><div class="muted sm" style="margin-top:4px">${esc(CAT_NAMES[c.category] || 'Spot')}</div></div><button class="x" id="cls">✕</button></div>
+    <div class="row" style="margin-top:14px;gap:8px"><button class="btn pri" id="sv">Save to my map</button>
+    <a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name)}%20${c.lat},${c.lng}" target="_blank" rel="noopener">Google</a></div>`, 'poi');
+  b.querySelector('#cls').onclick = closeSheet;
+  b.querySelector('#sv').onclick = async () => { const p = ex || await ensurePlace(c); if (!p) return toast('Couldn\'t add.'); await upsertTake(p.id, {}); openPlace(p.id); };
+}
 let dragY = null; $('#sheet .grab').addEventListener('touchstart', e => dragY = e.touches[0].clientY);
 $('#sheet .grab').addEventListener('touchend', e => { if (dragY != null && e.changedTouches[0].clientY - dragY > 40 && !S.preview && !S.sending) closeSheet(); dragY = null; });
 
@@ -294,7 +318,7 @@ function openList(o) {
     ${sections.map(sec => `${sec ? `<div class="k">${esc(sec)}</div>` : '<div style="height:8px"></div>'}<div class="list">${o.rows.filter(r => (r.section || '') === sec).map((r, k) => {
       const saved = !!myTake(r.place.id), [l, c] = label(r.rating); return `<div class="row" data-f="${r.place.id}"><span class="ico" style="width:20px"><svg viewBox="0 0 24 24">${ICONS[r.place.category] || ICONS.other}</svg></span>
         <span style="flex:1"><span style="display:block;font-weight:500">${esc(r.place.name)}${r.rating != null ? ` <span class="rlabel ${c}" style="margin-left:4px">${l}</span>` : ''}</span>${r.note ? `<span class="quote" style="font-size:13px;display:block">${esc(r.note)}</span>` : ''}</span>
-        <button class="btn sm${saved ? '' : ' pri'}" data-sv="${esc(r.key)}" ${saved ? 'disabled' : ''}>${saved ? 'Saved' : 'Save'}</button></div>`; }).join('')}</div>`).join('')}
+        <button class="btn sm${saved ? ' done' : ''}" data-sv="${esc(r.key)}" ${saved ? 'disabled' : ''}>${saved ? 'Saved' : 'Save'}</button></div>`; }).join('')}</div>`).join('')}
     ${o.unplaced && o.unplaced.length ? `<div class="k">Couldn't place</div><div class="list">${o.unplaced.map((u, k) => `<div class="row"><span style="flex:1">${esc(u.name)}</span><button class="btn sm" data-u="${k}">Find</button></div>`).join('')}</div>` : ''}`, 'list', true);
   b.querySelector('#done').onclick = o.done;
   b.querySelector('#all') && (b.querySelector('#all').onclick = async () => { for (const r of o.rows) if (!myTake(r.place.id)) await r.save(); o.reopen(); toast('Saved'); });

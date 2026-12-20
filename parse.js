@@ -28,6 +28,8 @@
     ['late night', /late night|late-night|after hours|madrugada/i], ['reservation', /reserv|book ahead/i], ['local', /\blocal(s)?\b/i],
     ['cheap', /\bcheap|budget|barato/i], ['splurge', /splurge|fancy|expensive|tasting menu/i], ['hike', /hike|trail|trilha/i]
   ];
+  const W = re => new RegExp(re.source.replace(/^\\b\(/, '(?<![\\wÀ-ÿ])(').replace(/\)\\b$/, ')(?![\\wÀ-ÿ])'), re.flags);
+  CATS.forEach(c => c[1] = W(c[1]));
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const strip = s => s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}★☆✓✔]/gu, '').replace(/\*\*|__|`/g, '').trim();
 
@@ -45,6 +47,7 @@
   function localParse(text) {
     const lines = text.replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, ''));
     let section = '', items = [];
+    const hasBullets = lines.some(l => /^\s*([-*•·–—>]|\d{1,2}[.)])\s+/.test(l));
     for (let raw of lines) {
       let l = strip(raw); if (!l) continue;
       const bullet = /^\s*([-*•·–—>]|\d{1,2}[.)])\s+/.test(l);
@@ -59,6 +62,7 @@
       const np = name.match(/\(([^)]{2,40})\)/); if (np) { area = area || np[1]; name = name.replace(np[0], ''); }
       name = name.replace(/^(go to|try|check out|visit|hit|don'?t miss)\s+/i, '').replace(/[.,;:!]+$/, '').trim();
       if (!bullet && !m && l.split(' ').length > 8) continue; // a sentence, not a spot
+      if (hasBullets && !bullet && !m) { if (l.length < 50) section = l; continue; } // a title line in a bulleted list
       if (name.length < 2 || name.length > 70 || /^(and|or|also|note|tip|p\.?s)\b/i.test(name)) continue;
       const ctx = [section, area, note, name].join(' ');
       items.push({ name, note: note.trim(), section, area, city: placeHint(area) || placeHint(name + ' ' + note) || placeHint(section), category: catOf(name + ' ' + note + ' ' + section), tags: tagsOf(ctx) });
@@ -69,7 +73,7 @@
   async function aiParse(text) {
     try {
       const r = await fetch(window.ATLAS.supabaseUrl + '/functions/v1/parse-spots', {
-        method: 'POST', headers: { 'content-type': 'application/json', apikey: window.ATLAS.supabaseKey, authorization: 'Bearer ' + window.ATLAS.supabaseKey },
+        method: 'POST', headers: { 'content-type': 'application/json', apikey: window.ATLAS.supabaseKey, 'x-atlas-key': window.ATLAS.groupKey || '' },
         body: JSON.stringify({ text: text.slice(0, 40000) })
       });
       if (!r.ok) return null;
